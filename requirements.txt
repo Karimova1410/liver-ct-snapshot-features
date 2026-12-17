@@ -1,0 +1,14 @@
+# Analysis (versions used to produce the numbers in the report; Python 3.13)
+numpy==2.5.3
+pandas==3.0.5
+scipy==1.18.1
+scikit-learn==1.9.1
+scikit-image==0.26.0
+statsmodels==0.15.0
+opencv-python-headless==5.0.0
+matplotlib==3.11.2
+pillow==13.0.0
+openpyxl==3.1.5
+python-docx==1.2.0
+# Data extraction only (run in Google Colab, see colab/)
+# idc-index, pydicom, nibabel, requests
