@@ -525,7 +525,7 @@ def main():
     # ------------------------------------------------------------------ 7. External test: MCT-LTDiag
     log('external test')
     mct_all, plan, wrong, meta = load_mct_index(data)
-    put('mct_cases_selected', plan.case.nunique()); put('mct_wrong_archive', len(wrong))
+    put('mct_cases_selected', len(set(plan.case) | set(mct_all.case))); put('mct_wrong_archive', len(wrong))
     NUM['mct_wrong_archive_cases'] = wrong
     missing = sorted(set(plan.case) - set(mct_all.case))
     NUM['mct_missing_cases'] = missing

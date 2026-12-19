@@ -33,3 +33,19 @@ model B (fixed parameters) 0.89; all 314 external patients after the re-extracti
 * Repository link + Zenodo DOI; confirm the "Use of AI tools" statement; ethics exemption number if available.
 * Check: Wu et al. Sci Data year/volume; Mokrane 2020 volume/pages; Kim 2019 DOI.
 * Port the text to Overleaf if LaTeX is the submission format (the old `main.tex` is out of date).
+
+# Changes after the review (19 Dec 2026) - report v3
+
+`report/build_report.py` now writes the reviewed text; build with
+`python -I report/build_report.py --original <Liver_Research_Report_v2.docx> --results results --out report/Liver_Research_Report_v3.docx`.
+
+* Shorter title; affiliation adds "Faculty of Engineering and Informatics".
+* Abstract: external result reported for model B only (Mayo AUC 0.79, external 0.89).
+* External test: "5 patients selected" -> 314. Cause: with `MCT_extract_fix/` present, `mct_cases_selected` counted only the
+  re-extracted cases. `run_analysis.py` now counts all selected cases; `build_report.py` guards against the old value.
+* No version-history wording ("first version of this report", "revision"); "report" -> "study".
+* Model A is described as it is fitted: three snapshot features, no scanner input (its Mayo CV AUC includes a GE/Siemens indicator; see Table 7 note).
+* Table 1 shows the 10 key studies; McCollough 2017 and Mali 2026 are now cited in the text; Hanley and McNeil 1982 cited.
+* References: Kim 2019 DOI, Mokrane 2020 volume/pages, Wu et al. Sci Data -> 2026 (dataset 2025); ethics placeholder removed.
+* Diameter AUC: 0.72 for diameter itself, 0.71 for the cross-validated random forest; "specificity 96%-96%" -> "96%".
+* Old files of the connected folder (before this update) are kept in `_old_version_2026-12-16/`.

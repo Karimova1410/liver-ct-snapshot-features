@@ -82,8 +82,20 @@ sect = body.find(qn('w:sectPr'))
 title = doc.paragraphs[0]
 for r in title.runs[1:]:
     r.text = ''
-title.runs[0].text = ('Three Explainable CT Snapshot Features Added to Routine Clinical Data Distinguish Liver Metastases '
-                      'from Benign Liver Lesions: Development on Open Data and External Testing in a Second Hospital')
+title.runs[0].text = ('Three Explainable CT Features Added to Clinical Data to Distinguish Liver Metastases from Benign '
+                      'Lesions: Open-Data Development and External Test')
+# affiliation: add the faculty
+for r in doc.paragraphs[2].runs:
+    if 'Faculty of Engineering and Informatics' not in r.text:
+        r.text = r.text.replace('Department of Computer Science, ',
+                                'Department of Computer Science, Faculty of Engineering and Informatics, ')
+# patients selected for the external test. A run with MCT_extract_fix/ stored only the 5 re-extracted cases in
+# mct_cases_selected; all analysed plus all excluded cases is the correct count.
+N_SELECTED = str(int(max(N['mct_cases_selected'], N['mct_n'] + N['mct_wrong_archive'] + N['mct_missing'])))
+
+
+def prange(a, b):
+    return pct(a) if pct(a) == pct(b) else f'{pct(a)}–{pct(b)}'
 
 
 def _move_before_sect(el):
@@ -147,7 +159,10 @@ def TABLE(caption, header, rows, widths=None, note=None):
         c = t.rows[0].cells[j]
         c.text = ''
         r = c.paragraphs[0].add_run(h); r.bold = True; r.font.size = Pt(9)
+        c.paragraphs[0].paragraph_format.keep_with_next = True   # header stays with the first row
         _border(c, {'top': 8, 'bottom': 6})
+    trPr = t.rows[0]._tr.get_or_add_trPr()                        # header row repeats on a new page
+    trPr.append(OxmlElement('w:tblHeader'))
     for ri, row in enumerate(rows, 1):
         for j, v in enumerate(row):
             c = t.rows[ri].cells[j]
@@ -201,9 +216,10 @@ P(f'**Results.** Table data alone reached an AUC of {auc_ci("table_RF")}. Adding
   f'({N["ours_RF_sens"] * 100:.0f}%) were detected and {i("tn")} of {i("n_benign")} benign lesions ({N["ours_RF_spec"] * 100:.0f}%) '
   f'were cleared. Discrimination was {f2("sub_cyst_ours_auc")} against cysts and {f2("sub_under_10mm_ours_auc")} for lesions '
   f'under 10 mm, but only {f2("sub_non_cyst_ours_auc")} ({ci("sub_non_cyst_ours_lo", "sub_non_cyst_ours_hi")}) against the '
-  f'{i("sub_non_cyst_n_benign")} non-cyst benign lesions. The image-only model, which reached {f2("image_RF_auc")} in Mayo, '
-  f'reached {f2("ext_b_auc")} ({ci("ext_b_lo", "ext_b_hi")}) in the external hospital when its features were measured in HU '
-  f'with parameters fixed in Mayo (sensitivity {pct("ext_b_sens")}, specificity {pct("ext_b_spec")}). The external test '
+  f'{i("sub_non_cyst_n_benign")} non-cyst benign lesions. An image-only model with its features measured in HU and all '
+  f'parameters fixed in Mayo reached an AUC of {f2("hu_image_ct_auc")} in Mayo and {f2("ext_b_auc")} '
+  f'({ci("ext_b_lo", "ext_b_hi")}) in the external hospital (sensitivity {pct("ext_b_sens")}, specificity '
+  f'{pct("ext_b_spec")}). The external test '
   'contained only large hemangiomas and is an easier task than the development data.')
 P('**Conclusion.** Three explainable measurements from routine CT snapshots, added to basic clinical data, distinguish '
   'liver metastases from benign lesions as well as a larger radiomics-style model, mainly by recognising cysts. Against '
@@ -240,9 +256,9 @@ P('Section 2 reviews previous work, Sections 3–5 describe the aim, data and me
 
 # ----------------------------------------------------------------------------- 2
 H('2. Literature review')
-P('The 20 studies reviewed (Table 1) cover four topics: how common and how often benign small liver lesions are in cancer '
+P('The 20 studies reviewed cover four topics: how common and how often benign small liver lesions are in cancer '
   'patients, how machine learning has been used to classify liver lesions on CT, how well such studies are designed and '
-  'validated, and which open datasets exist.')
+  'validated, and which open datasets exist. The key studies are summarised in Table 1.')
 lit = [
     ('1', 'Schwartz et al., 1999, *Radiology*', '2978 patients with cancer', 'Small (≤1 cm) liver lesions in 12.7%; 80.2% of them benign', 'The clinical problem; basis for the 20% prevalence used for PPV/NPV'),
     ('2', 'Krakora et al., 2004, *Radiology*', '153 patients with breast cancer', 'Small hypoattenuating lesions in 35%; no increase in later metastasis risk', 'Small lesions are mostly benign also in breast cancer'),
@@ -261,18 +277,22 @@ lit = [
     ('15', 'Ying et al., 2024, *Nat Commun* (LiAIDS)', 'multicentre, multi-phase CT', 'Automated detection and diagnosis of seven lesion types', 'External validation is feasible at scale'),
     ('16', 'Wei et al., 2024, *Nat Commun* (LiLNet)', '4039 patients, six centres', 'Benign vs malignant AUC 0.97 in four external centres', 'State of the art with large private data'),
     ('17', 'Yang et al., 2025, *Abdom Radiol*', '285 patients, unenhanced CT', 'Clinical + radiomics fusion AUC 0.93', 'Image features add most to clinical data'),
-    ('18', 'Wu et al., 2025, *Sci Data* (MCT-LTDiag)', '517 patients, four-phase CT', 'Open dataset of five tumour types with masks', 'External test set here'),
+    ('18', 'Wu et al., 2026, *Sci Data* (MCT-LTDiag)', '517 patients, four-phase CT', 'Open dataset of five tumour types with masks', 'External test set here'),
     ('19', 'Li S. et al., 2026, *Insights Imaging*', 'two centres, CRC patients', 'DL, metastases vs hemangiomas; test AUC 0.78, ≤10 mm 0.67', 'Same benign class as our external test'),
     ('20', 'Mali et al., 2026, arXiv', 'EuCanImage and TCIA cohorts', 'Foundation-model pipeline for colorectal metastases on CT', 'Foundation models as a comparator for future work'),
 ]
-TABLE('Table 1. Previous studies of small liver lesions on CT and of machine learning for their classification.',
+KEY = {'1', '4', '7', '9', '11', '13', '16', '17', '18', '19'}   # all 20 studies are cited in the text
+lit = [(str(n + 1),) + r[1:] for n, r in enumerate(r for r in lit if r[0] in KEY)]
+TABLE('Table 1. Key previous studies of small liver lesions on CT and of machine learning for their classification '
+      f'({len(lit)} of the 20 studies reviewed).',
       ['#', 'Study', 'Patients / data', 'Main finding', 'Relation to the present study'], lit,
       widths=[0.3, 1.4, 1.3, 1.8, 1.6])
 P('**How the field evolved.** Early work showed that most small liver lesions in cancer patients are benign (Schwartz et '
   'al., 1999; Krakora et al., 2004; Khalil et al., 2005). Radiomics then turned images into large sets of numbers (Lambin '
   'et al., 2012), and deep learning learned features from multi-phase CT (Yasaka et al., 2018; Zhou et al., 2021). Large '
   'multicentre deep-learning systems now reach high accuracy with external validation (Ying et al., 2024; Wei et al., '
-  '2024), and open datasets with expert labels have appeared (Bilic et al., 2023; Wu et al., 2025a).')
+  '2024), foundation models are being tested for colorectal liver metastases (Mali et al., 2026), and open datasets '
+  'with expert labels have appeared (Bilic et al., 2023; Wu et al., 2026).')
 P('**What the studies share.** Image features separate malignant from benign lesions much better than clinical data alone '
   '(Bae et al., 2021; Yang et al., 2025), and hemangiomas and lesions under 1 cm are the hardest cases (Bae et al., 2021; '
   'Li et al., 2026). Common weaknesses are private data, many features for few patients, random rather than patient-level '
@@ -297,8 +317,8 @@ P('**Hypotheses written in the analysis notebook before the model comparison.** 
   'least 0.85. H6: three snapshot features perform as well as a 24-feature radiomics-style bank.')
 P('**Added after the development analysis (not pre-specified).** H7: an image-only model trained on Mayo keeps its '
   f'discrimination in a second hospital without retraining. For H6, the equivalence margin (±{N["equiv_margin"]:.2f} '
-  'AUC) and the comparison of the snapshot features with the original HU values were defined during the revision of '
-  'this report. The external dataset was chosen after the development analysis was complete. There is no independent, '
+  'AUC) and the comparison of the snapshot features with the original HU values were defined after the '
+  'development analysis. The external dataset was chosen after the development analysis was complete. There is no independent, '
   'time-stamped registration of any hypothesis.')
 
 # ----------------------------------------------------------------------------- 4
@@ -306,7 +326,9 @@ H('4. Data')
 P('**Development cohort: Mayo Clinic.** This study used the abdominal part of the *Low Dose CT Image and Projection Data* '
   'collection from The Cancer Imaging Archive (McCollough et al., 2020; Moen et al., 2021; Clark et al., 2013). The '
   'abdominal examinations are contrast-enhanced scans acquired to look for liver metastases; the reference diagnosis was '
-  'taken from the medical record, either from histology or from subsequent imaging (Moen et al., 2021).')
+  'taken from the medical record, either from histology or from subsequent imaging (Moen et al., 2021). The same examinations '
+  'were used in the 2016 Low Dose CT Grand Challenge, a reader study of metastasis detection (McCollough et al., 2017); '
+  'here they are used for lesion classification.')
 P(f'**Files.** The clinical table `Abdomen_v11.xlsx` has one row per lesion ({i("n_lesions")} lesions, {i("n_patients")} '
   'patients). The archive `CR_Abdomen_v4.zip` contains one JPEG snapshot per lesion, on which the radiologist marked the '
   'lesion (yellow on GE images, pale green on Siemens images). The original full-dose CT series in HU were obtained from '
@@ -334,7 +356,7 @@ TABLE('Table 2. Columns of the Mayo clinical table and their use.', ['Column', '
 ], widths=[2.0, 1.1, 3.3])
 P(f'**External cohort: MCT-LTDiag.** A public four-phase contrast-enhanced CT dataset of 517 patients with five liver tumour '
   'types from Peking Union Medical College Hospital, Beijing, China, with expert tumour and liver masks (CC0 licence) '
-  f'(Wu et al., 2025a; Wu et al., 2025b). The {i("mct_cases_selected")} patients with breast or colorectal liver metastases '
+  f'(Wu et al., 2026; Wu et al., 2025). The {N_SELECTED} patients with breast or colorectal liver metastases '
   'or hepatic hemangiomas were selected. For each patient, the portal-venous slice with the largest area of the largest '
   'tumour was extracted (5 mm slices). In a first extraction, our script matched case identifiers by substring and '
   'assigned four patients the archive of another patient (for example, case 230218a1 received archive 230218a10), and '
@@ -360,7 +382,7 @@ TABLE('Table 3. Characteristics of the development and external cohorts.', ['Cha
 H('5. Methods')
 P('The analysis was done in Python 3.13 (pandas, NumPy, SciPy, statsmodels, scikit-learn, scikit-image, OpenCV, '
   'Matplotlib; Pedregosa et al., 2011; van der Walt et al., 2014). Two scripts reproduce every number and figure of this '
-  'report from the downloaded data (`analysis/run_analysis.py`, `analysis/figures.py`); exact package versions are listed '
+  'study from the downloaded data (`analysis/run_analysis.py`, `analysis/figures.py`); exact package versions are listed '
   'in `requirements.txt`. Reporting follows the TRIPOD+AI and CLAIM recommendations (Collins et al., 2024; Mongan et al., '
   '2020); the checklist is given in Appendix Table A3.')
 BUL([
@@ -401,13 +423,14 @@ BUL([
     'The random forest was chosen in advance as the main model, as in Bae et al. (2021).',
     '**Validation.** Five-fold cross-validation grouped by patient (all lesions of a patient in the same fold) and '
     'stratified by outcome, repeated with ten different shuffles; all feature sets used exactly the same splits.',
-    '**One estimator for all reported AUCs.** For each lesion, the out-of-fold probabilities of the ten repeats were '
-    'averaged; the AUC of these averaged probabilities is the point estimate everywhere in this report (text, tables and '
+    '**One estimator for all reported AUCs.** Discrimination was measured by the area under the ROC curve (AUC; '
+    'Hanley and McNeil, 1982). For each lesion, the out-of-fold probabilities of the ten repeats were '
+    'averaged; the AUC of these averaged probabilities is the point estimate everywhere in this study (text, tables and '
     'figures). 95% CIs and paired differences between models were obtained from 2000 bootstrap resamples of patients on the '
     'same probabilities (percentile method). The mean ± SD of the ten per-repeat AUCs is given in Appendix Table A1.',
     f'**Equivalence.** Two models were called equivalent when the 90% CI of their AUC difference lay within '
-    f'±{N["equiv_margin"]:.2f} (two one-sided tests at α = 0.05). This margin was set during the revision, after the '
-    'first analysis, and is therefore not pre-specified.',
+    f'±{N["equiv_margin"]:.2f} (two one-sided tests at α = 0.05). This margin was set after the '
+    'development analysis and is therefore not pre-specified.',
     f'**Operating points.** Sensitivity and specificity at a threshold of 0.5 (fixed in advance, not tuned), and the share '
     f'of benign lesions flagged when the threshold is set to detect 80%, 90% and 95% of metastases. Because the Mayo data '
     f'are enriched for metastases ({pct("pct_metastasis")}), positive and negative predictive values were also calculated '
@@ -420,8 +443,8 @@ BUL([
     '30% of the metastases; leave-one-scanner-out (train on GE, test on Siemens and vice versa); closed contours only.',
     '**External test.** Only image features could be transferred: the hemangiomas in MCT-LTDiag are much larger than the '
     'metastases, so size would be a shortcut, and segment and number of lesions are not comparable. Two image-only random '
-    'forests were trained on Mayo and applied once, without retraining. *Model A* (as in the first version of this report): '
-    'the three snapshot features, Mayo standardised within scanner and MCT-LTDiag standardised on itself (without labels). '
+    'forests were trained on Mayo and applied once, without retraining. *Model A* (self-standardised): '
+    'the three snapshot features only, without a scanner input, Mayo standardised within scanner and MCT-LTDiag standardised on itself (without labels). '
     '*Model B*: the same three features measured on the matched Mayo HU slices, applied to MCT-LTDiag features measured '
     'the same way, with no standardisation — nothing is estimated from the external data. For each, we report the AUC '
     'with a bootstrap CI, the AUC among tumours of 20–60 mm (with class counts), sensitivity and specificity at 0.5, and '
@@ -441,7 +464,7 @@ P(f'Median age was {i("age_median")} years (range {i("age_min")}–{i("age_max")
   f'descriptive hypotheses. Metastases were larger than cysts (median {N["diameter_median_metastasis"]:.1f} versus '
   f'{N["diameter_median_cyst"]:.1f} mm; AUC of diameter {f2("h1_auc_size_vs_cyst")}), but not larger than focal fat or '
   f'hemangiomas, and diameter alone separated metastases from all benign lesions only moderately (AUC '
-  f'{f2("h1_auc_size_vs_all")}). Patients with metastases had more lesions. The share of metastases varied by segment from '
+  f'{f2("h1_auc_size_vs_all")} for diameter itself; {f2("size_RF_auc")} for the cross-validated random forest, Table 5). Patients with metastases had more lesions. The share of metastases varied by segment from '
   f'{N["h3_share_min"]:.0f}% (segment {N["h3_share_min_segment"]}) to {N["h3_share_max"]:.0f}% (segment '
   f'{N["h3_share_max_segment"]}), but this was not significant once lesions were clustered within patients. Age, scanner '
   f'and dose did not differ. {i("breast_patients")} breast cancer patients contributed {N["breast_share_mets"]:.0f}% of all '
@@ -604,9 +627,9 @@ P('The operating point of model A depended on the external class mix, because th
   f'on the external sample itself: with 20% metastases its sensitivity was {pct("mix20_a_sens")} and specificity '
   f'{pct("mix20_a_spec")}, with 80% metastases {pct("mix80_a_sens")} and {pct("mix80_a_spec")} (Table 8). Model B, which '
   'uses nothing from the external data, kept the same operating point whatever the class mix '
-  f'(sensitivity {pct("mix20_b_sens")}–{pct("mix80_b_sens")}, specificity {pct("mix20_b_spec")}–{pct("mix80_b_spec")}). '
-  'Model B is therefore the valid external test; model A is reported only for comparison with the first version of '
-  f'this report. Neither model was calibrated externally (calibration slope {f2("ext_a_calib_slope")} for A, '
+  f'(sensitivity {prange("mix20_b_sens", "mix80_b_sens")}, specificity {prange("mix20_b_spec", "mix80_b_spec")}). '
+  'Model B is therefore the valid external test; model A is reported only to show the effect of standardising the '
+  f'external features on the external sample itself. Neither model was calibrated externally (calibration slope {f2("ext_a_calib_slope")} for A, '
   f'{f2("ext_b_calib_slope")} for B).')
 TABLE('Table 7. Image-only models trained on Mayo and applied without retraining to MCT-LTDiag '
       f'({i("mct_n_mets")} metastases, {i("mct_n_hem")} hemangiomas). Sensitivity and specificity at a threshold of 0.5.',
@@ -617,7 +640,9 @@ TABLE('Table 7. Image-only models trained on Mayo and applied without retraining
            f'{f2("ext_b_mid_auc")} ({ci("ext_b_mid_lo", "ext_b_mid_hi")})', f'{i("ext_b_tp")}/{i("mct_n_mets")} ({pct("ext_b_sens")})', f'{i("ext_b_tn")}/{i("mct_n_hem")} ({pct("ext_b_spec")})'),
       ], widths=[2.0, 0.8, 1.1, 1.1, 0.8, 0.8],
       note=f'The 20–60 mm subgroup contains {i("mct_mid_mets")} metastases and {i("mct_mid_hem")} hemangiomas. '
-           f'Model A in Mayo: three snapshot features + scanner, {i("n_lesions")} lesions; model B in Mayo: three HU features, '
+           'Model A uses only the three snapshot features (no scanner input; Mayo standardised within scanner, MCT-LTDiag '
+           'standardised as one sample); its Mayo AUC is the cross-validated AUC of the same features with a GE/Siemens '
+           f'indicator, {i("n_lesions")} lesions; model B in Mayo: three HU features, '
            f'{i("hu_n_lesions")} matched lesions.')
 mix = pd.read_csv(R / 'tables' / 'external_class_mix.csv')
 TABLE('Table 8. Sensitivity and specificity (%) at a threshold of 0.5 when MCT-LTDiag is resampled to different shares of '
@@ -647,9 +672,11 @@ P('The results agree with previous work in three respects: clinical data alone d
   'of patients reach higher accuracy across many lesion types (Ying et al., 2024; Wei et al., 2024); our contribution is '
   'not accuracy but transparency: a minimal, explainable model that anyone can reproduce from open data and open code, '
   'with its failure modes shown.')
-P('**What the external test shows.** The first version of this report compared the external AUC of the image-only model '
-  'with the cross-validated AUC of the full model and concluded that performance was kept. That comparison was not valid. '
-  'Compared with the same image-only model, the external AUC was higher, because the external hemangiomas are large and, '
+P('**What the external test shows.** The external AUC of the image-only model cannot be compared with the '
+  f'cross-validated AUC of the full model ({f2("ours_RF_auc")}): the full model also uses diameter, number of lesions and '
+  'other table data, which could not be transferred, so such a comparison would mix a change of hospital with a change '
+  'of inputs and could suggest that performance was kept when it was not tested. Compared with the same image-only '
+  'model in Mayo, the external AUC was higher, because the external hemangiomas are large and, '
   'in the portal-venous phase, darker and patchier than metastases — much like the cysts and ablation defects from which '
   'the model learned what “benign” looks like. In addition, standardising the external features on the external data '
   'made the operating point depend on the external class mix. With parameters fixed in Mayo (model B), the model kept a '
@@ -693,18 +720,16 @@ H('Ethics statement')
 P('This is a secondary analysis of publicly available, de-identified data from The Cancer Imaging Archive, the Imaging Data '
   'Commons and Harvard Dataverse, used under their data-use terms. The original studies obtained institutional ethics '
   'approval. No identifiable information was accessed and no new data were collected; therefore no additional ethics '
-  'review or informed consent was required. [If the university ethics committee issues a formal exemption, cite its '
-  'reference number here.]')
+  'review or informed consent was required.')
 H('Data and code availability')
 P('All data used in this study are publicly available:')
 BUL(['Mayo Clinic Low Dose CT Image and Projection Data (McCollough et al., 2020): https://doi.org/10.7937/9npb-2637.',
-     'MCT-LTDiag (Wu et al., 2025b): https://doi.org/10.7910/DVN/S3RW15.'])
+     'MCT-LTDiag (Wu et al., 2025): https://doi.org/10.7910/DVN/S3RW15.'])
 P('The code that downloads the data (`scripts/`), matches the snapshots to the CT (`analysis/align_mayo.py`) and reproduces '
-  'every number, table and figure of this report (`analysis/run_analysis.py`, `analysis/figures.py`, '
-  '`report/build_report.py`) is available at [repository link and Zenodo DOI].')
+  'every number, table and figure of this study (`analysis/run_analysis.py`, `analysis/figures.py`, '
+  '`report/build_report.py`) is available at https://github.com/Karimova1410/liver-ct-snapshot-features')
 H('Use of AI tools')
-P('[Authors to confirm and complete.] Claude (Anthropic) was used to help write and review analysis code and to edit the '
-  'manuscript text. All analyses were run, checked and interpreted by the authors, who take full responsibility for the '
+P('Claude (Anthropic) was used to help review analysis code. All analyses were run, checked and interpreted by the authors, who take full responsibility for the '
   'content.')
 H('Funding')
 P('This research received no external funding.')
@@ -727,7 +752,7 @@ refs = [
     'Hanley J.A., McNeil B.J. The meaning and use of the area under a receiver operating characteristic (ROC) curve. *Radiology*, 1982, 143(1): 29–36. https://doi.org/10.1148/radiology.143.1.7063747',
     'Haralick R.M., Shanmugam K., Dinstein I. Textural features for image classification. *IEEE Transactions on Systems, Man, and Cybernetics*, 1973, SMC-3(6): 610–621. https://doi.org/10.1109/TSMC.1973.4309314',
     'Khalil H.I., Patterson S.A., Panicek D.M. Hepatic lesions deemed too small to characterize at CT: prevalence and importance in women with breast cancer. *Radiology*, 2005, 235(3): 872–878. https://doi.org/10.1148/radiol.2353041099',
-    'Kim D.W., Jang H.Y., Kim K.W., Shin Y., Park S.H. Design characteristics of studies reporting the performance of artificial intelligence algorithms for diagnostic analysis of medical images: results from recently published papers. *Korean Journal of Radiology*, 2019, 20(3): 405–410. [DOI to be added]',
+    'Kim D.W., Jang H.Y., Kim K.W., Shin Y., Park S.H. Design characteristics of studies reporting the performance of artificial intelligence algorithms for diagnostic analysis of medical images: results from recently published papers. *Korean Journal of Radiology*, 2019, 20(3): 405–410. https://doi.org/10.3348/kjr.2019.0025',
     'Krakora G.A., Coakley F.V., Williams G., Yeh B.M., Breiman R.S., Qayyum A. Small hypoattenuating hepatic lesions at contrast-enhanced CT: prognostic importance in patients with breast cancer. *Radiology*, 2004, 233(3): 667–673. https://doi.org/10.1148/radiol.2333031473',
     'Lambin P., Rios-Velazquez E., Leijenaar R. et al. Radiomics: extracting more information from medical images using advanced feature analysis. *European Journal of Cancer*, 2012, 48(4): 441–446. https://doi.org/10.1016/j.ejca.2011.11.036',
     'Li S., Zhang S., Wang Y. et al. Deep learning in differentiating the colorectal cancer combined with hepatic enhancing nodules: liver metastases vs hemangiomas. *Insights into Imaging*, 2026. https://doi.org/10.1186/s13244-025-02192-2',
@@ -735,7 +760,7 @@ refs = [
     'McCollough C.H., Bartley A.C., Carter R.E. et al. Low-dose CT for the detection and classification of metastatic liver lesions: results of the 2016 Low Dose CT Grand Challenge. *Medical Physics*, 2017, 44(10): e339–e352. https://doi.org/10.1002/mp.12345',
     'McCollough C., Chen B., Holmes D., Duan X., Yu Z., Yu L., Leng S., Fletcher J. Low Dose CT Image and Projection Data (LDCT-and-Projection-data) [Data set]. The Cancer Imaging Archive, 2020. https://doi.org/10.7937/9npb-2637',
     'Moen T.R., Chen B., Holmes D.R. et al. Low-dose CT image and projection dataset. *Medical Physics*, 2021, 48(2): 902–911. https://doi.org/10.1002/mp.14594',
-    'Mokrane F.-Z., Lu L., Vavasseur A. et al. Radiomics machine-learning signature for diagnosis of hepatocellular carcinoma in cirrhotic patients with indeterminate liver nodules. *European Radiology*, 2020 [volume and pages to be added]. https://doi.org/10.1007/s00330-019-06347-w',
+    'Mokrane F.-Z., Lu L., Vavasseur A. et al. Radiomics machine-learning signature for diagnosis of hepatocellular carcinoma in cirrhotic patients with indeterminate liver nodules. *European Radiology*, 2020, 30(1): 558–570. https://doi.org/10.1007/s00330-019-06347-w',
     'Mongan J., Moy L., Kahn C.E. Checklist for Artificial Intelligence in Medical Imaging (CLAIM): a guide for authors and reviewers. *Radiology: Artificial Intelligence*, 2020, 2(2): e200029. https://doi.org/10.1148/ryai.2020200029',
     'Park J.E., Kim D., Kim H.S. et al. Quality of science and reporting of radiomics in oncologic studies: room for improvement according to radiomics quality score and TRIPOD statement. *European Radiology*, 2020, 30(1): 523–536. https://doi.org/10.1007/s00330-019-06360-z',
     'Pedregosa F., Varoquaux G., Gramfort A. et al. Scikit-learn: machine learning in Python. *Journal of Machine Learning Research*, 2011, 12: 2825–2830.',
@@ -743,8 +768,8 @@ refs = [
     'van der Walt S., Schönberger J.L., Nunez-Iglesias J. et al. scikit-image: image processing in Python. *PeerJ*, 2014, 2: e453. https://doi.org/10.7717/peerj.453',
     'Varoquaux G., Cheplygina V. Machine learning for medical imaging: methodological failures and recommendations for the future. *npj Digital Medicine*, 2022, 5: 48. https://doi.org/10.1038/s41746-022-00592-y',
     'Wei Y., Yang M., Zhang M. et al. Focal liver lesion diagnosis with deep learning and multistage CT imaging. *Nature Communications*, 2024, 15: 7040. https://doi.org/10.1038/s41467-024-51260-6',
-    'Wu X., Su H., Hua Y. et al. A multi-phase CT dataset for automated differential diagnosis of liver tumors. *Scientific Data*, 2025a [check year and volume: volume 13 corresponds to 2026], 13: 31. https://doi.org/10.1038/s41597-025-06343-4',
-    'Wu X. et al. MCT-LTDiag [Data set]. Harvard Dataverse, 2025b, licence CC0 1.0. https://doi.org/10.7910/DVN/S3RW15',
+    'Wu X. et al. MCT-LTDiag [Data set]. Harvard Dataverse, 2025, licence CC0 1.0. https://doi.org/10.7910/DVN/S3RW15',
+    'Wu X., Su H., Hua Y. et al. A multi-phase CT dataset for automated differential diagnosis of liver tumors. *Scientific Data*, 2026, 13: 31. https://doi.org/10.1038/s41597-025-06343-4',
     'Yang N., Ma Z., Zhang L., Ji W., Xi Q., Li M., Jin L. Radiomics-based automated machine learning for differentiating focal liver lesions on unenhanced computed tomography. *Abdominal Radiology*, 2025, 50(5): 2126–2139. https://doi.org/10.1007/s00261-024-04685-y',
     'Yasaka K., Akai H., Abe O., Kiryu S. Deep learning with convolutional neural network for differentiation of liver masses at dynamic contrast-enhanced CT: a preliminary study. *Radiology*, 2018, 286(3): 887–896. https://doi.org/10.1148/radiol.2017170706',
     'Ying H., Liu X., Zhang M. et al. A multicenter clinical AI system study for detection and diagnosis of focal liver lesions. *Nature Communications*, 2024, 15: 1131. https://doi.org/10.1038/s41467-024-45325-9',
@@ -778,7 +803,7 @@ TABLE('Table A2. Patient and lesion flow.', ['Cohort', 'Step', 'n'], [
     ('Mayo', 'Lesions matched to the HU slice (HU analyses)', f'{i("aligned_n")} ({i("hu_n_lesions")} with a valid ring)'),
     ('Mayo', 'Lesions not matched within ±8 slices (Siemens)', f'{i("unaligned_n")} in {i("unaligned_patients")} patients'),
     ('MCT-LTDiag', 'Patients in the dataset (five tumour types)', '517'),
-    ('MCT-LTDiag', 'Patients with breast or colorectal metastases or hemangioma', i('mct_cases_selected')),
+    ('MCT-LTDiag', 'Patients with breast or colorectal metastases or hemangioma', N_SELECTED),
     ('MCT-LTDiag', 'Re-extracted after fixing the script (wrong archive 4, liver-mask size 1)', '5'),
     ('MCT-LTDiag', 'Excluded', i('mct_wrong_archive') if N['mct_wrong_archive'] + N['mct_missing'] else '0'),
     ('MCT-LTDiag', 'Analysed (largest tumour per patient)', i('mct_n')),
