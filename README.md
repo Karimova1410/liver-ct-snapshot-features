@@ -22,8 +22,6 @@ pip install -r requirements.txt
 python -I analysis/align_mayo.py   --data DATA_DIR --out results    # match snapshots to HU slices (~3 min)
 python -I analysis/run_analysis.py --data DATA_DIR --out results    # all numbers and tables (~25 min first time)
 python -I analysis/figures.py      --data DATA_DIR --results results
-python -I report/build_report.py   --original Liver_Research_Report.docx --results results \
-                                   --out report/Liver_Research_Report_v2.docx
 ```
 
 `run_analysis.py` calls `align_mayo.py` itself if `results/mayo_alignment.csv` is missing. Cross-validated
@@ -43,7 +41,6 @@ analysis/common.py        table loading, mark detection, feature definitions (sn
 analysis/align_mayo.py    snapshot -> CT slice matching
 analysis/run_analysis.py  all statistics
 analysis/figures.py       all figures
-report/build_report.py    Word report from numbers.json + figures
 scripts/                  data extraction (Colab): mct_extract.py, mayo_hu_extract.py, limt_extract.py (not used)
 colab/                    notebook to re-download the cases affected by the extraction errors
 CHANGES.md                what changed from the first version and why
